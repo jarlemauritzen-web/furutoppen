@@ -218,7 +218,9 @@ const avg=a=>{a=a.filter(v=>v!=null&&!isNaN(v));return a.length?a.reduce((x,y)=>
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function setDevices(list){S.list=list||[];S.dev={};for(const d of S.list)S.dev[d.name]=d}
-function setVars(arr){S.vars=Object.fromEntries((arr||[]).map(v=>[v.name,{id:v.id,value:v.value}]))}
+const pendVar={};// 17.12.: verdier vi nettopp har sendt, så en henting som var underveis ikke viser gammel verdi
+function setVars(arr){const now=Date.now();S.vars=Object.fromEntries((arr||[]).map(v=>{const p=pendVar[v.name];
+  if(p&&now-p.t<8000&&v.value!==p.value)return[v.name,{id:v.id,value:p.value}];if(p)delete pendVar[v.name];return[v.name,{id:v.id,value:v.value}]}))}
 
 /* ---------- getters ---------- */
 const dev=n=>S.dev[n];
@@ -582,8 +584,13 @@ $('under').addEventListener('click',async e=>{
   if(e.target.closest('#auto')){const vars=[];for(const r of heatRooms())for(const d of r.dev)if(manVal(d[2])!==0&&S.vars[d[2]])vars.push(d[2]);
     if(!vars.length)return;if(!BE.setVar){for(const v of vars)S.vars[v].value=0;render();toast('Eksempeldata – ikke sendt');return}
     e.target.disabled=true;
-    try{for(const v of vars){await BE.setVar(S.vars[v].id,0);S.vars[v].value=0}render();toast('Automatikk igjen – nytt mål ved neste K3-kjøring')}
-    catch(err){render();toast('Klarte ikke å sende: '+(err&&err.message||err),true)}}
+    const feil=[];
+    for(const v of vars){try{await BE.setVar(S.vars[v].id,0);S.vars[v].value=0;pendVar[v]={value:0,t:Date.now()}}
+      catch(err){feil.push(v.replace('K3_Man_','')+': '+(err&&err.message||err))}}
+    render();
+    if(feil.length)toast('Klarte ikke å sette automatikk – '+feil.join('; '),true);
+    else toast('Automatikk igjen – nytt mål ved neste K3-kjøring');
+    if(BE.refresh)setTimeout(BE.refresh,1500)}
 });
 document.addEventListener('click',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#scopeBtn')){$('menu').hidden=true;$('scopeBtn').setAttribute('aria-expanded','false')}});
 
@@ -624,7 +631,10 @@ const API={
   direct:{state:directState,
     set:async state=>{const jobs=[];for(const [id,caps] of Object.entries(state))for(const [c,v] of Object.entries(caps))jobs.push(req('PUT',`/api/manager/devices/device/${id}/capability/${encodeURIComponent(c)}`,{value:v}));
       const r=await Promise.allSettled(jobs);const f=r.filter(x=>x.status==='rejected');if(f.length)throw f[0].reason},
-    setVar:(id,value)=>req('PUT',`/api/manager/logic/variable/${id}`,{variable:{value}}),
+    setVar:async(id,value)=>{await req('PUT',`/api/manager/logic/variable/${id}`,{variable:{value}});
+      // 17.12.: les tilbake, så en endring Homey ikke tok imot gir feilmelding i stedet for å «blinke»
+      const v=await req('GET',`/api/manager/logic/variable/${id}`);
+      if(v&&Number(v.value)!==Number(value))throw new Error((v.name||'Variabelen')+' står fortsatt på '+v.value+' – sjekk at API-nøkkelen har «Logic / variabler: endre»')},
     setMood:id=>req('POST',`/api/manager/moods/mood/${id}/set`,{})},
   app:{state:()=>req('GET',`/api/app/${APPID}/state`),
     set:state=>req('POST',`/api/app/${APPID}/set`,{state}),

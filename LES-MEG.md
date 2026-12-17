@@ -36,3 +36,9 @@ Appen åpnes nå i fullskjerm med eget ikon. Gjør det samme på iPad. Hver enhe
 Jeg lager en ny `index.html`, og du laster den opp i repoet med samme navn. Appen henter den nye versjonen neste gang den åpnes med nett.
 
 Tilkoblingen endrer du i menyen øverst til høyre på forsiden → **Homey-tilkobling**.
+
+## Endring 17.12.2026
+
+- «Tilbake til automatikk» melder nå tydelig fra hvis Homey ikke tar imot endringen, med rom og årsak. Ved direkte tilkobling leses variabelen tilbake etter at den er satt. Feiler det, mangler API-nøkkelen trolig tilgangen **Logic / variabler (endre)**.
+- Appen henter fasit fra Homey 1,5 sekunder etter trykket, og en henting som var underveis kan ikke lenger vise den gamle «Manuell»-verdien.
+- Last opp `index.html` og `sw.js` til GitHub-repoet (samme navn, erstatt de gamle). `sw.js` har ny versjon, så telefonen henter appen på nytt.
