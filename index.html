@@ -380,6 +380,11 @@ function renderHome(){
   const md=varVal('K3_Modus')||'–',pause=varVal('K3_1etgPause')===true;
   let c='';for(const n of open)c+=`<div class="card alert"><div class="ic">${svgIc('door')}</div><div><b>${esc(n)} er åpen</b><span>Husk å lukke den – varmen pauses imens</span></div></div>`;
   c+=`<div class="card"><div class="ic">${svgIc('flame')}</div><div><b>Klima: ${esc(md)}</b><span>${open.length?'':'Alle dører er lukket'}${pause?(open.length?'':' · ')+'1. etg-pause er aktiv':''}</span></div></div>`;
+  {const vd=dev('Kardia Ventilation');if(vd){const vm=val(vd,'ventilation_mode'),ML={home:'Home',away:'Away',boost:'Boost'};
+    const why=[['K3_VentBoost_Dusj','dusj'],['K3_VentBoost_Mat','matlaging'],['K3_VentBoost_CO2','CO₂'],['K3_VentBoost_Man','manuell']].filter(([k])=>varVal(k)===true).map(x=>x[1]);
+    const vman=(varVal('K3_Man_VentModus')||'auto')!=='auto'||manVal('K3_Man_VentTemp')!==0||varVal('K3_VentBoost_Man')===true;
+    const tl=val(vd,'target_temperature');
+    c+=`<div class="card"><div class="ic">${svgIc('fan')}</div><div><b>Ventilasjon: ${esc(ML[vm]||vm||'–')}</b><span>${[tl!=null?'Tilluft '+Math.round(tl)+'°':null,vm==='boost'&&why.length?'Boost for '+why.join(', '):null,vman?'Manuell til natten':'Automatikk'].filter(Boolean).map(esc).join(' · ')}</span></div></div>`}}
   $('cards').innerHTML=c;
   const onAll=allLights().filter(lOn).length;
   $('allOff').innerHTML=svgIc('power',20)+'Slå av alt lys <span>'+(onAll?onAll+' på':'alt er av')+'</span>';$('allOff').disabled=!onAll;
