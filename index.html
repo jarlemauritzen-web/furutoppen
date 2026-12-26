@@ -114,6 +114,9 @@ button:focus-visible{outline:3px solid #9cc0ff;outline-offset:2px}
 .rbl{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:13px;color:var(--mut)}
 .rb[aria-pressed=true]{background:#fff;color:#14614c;border-color:#fff;box-shadow:0 0 0 3px rgba(127,227,201,.45)}
 .t-air .b{background:radial-gradient(circle at 40% 35%,#8ff0d8,#1f9a7e)}
+/* 1.5.0: rund rommeny */
+.hb{cursor:pointer;outline:none}.hb path.sg{transition:opacity .15s}.hb:hover path.sg{opacity:.82}.hb:active path.sg{opacity:.65}.hb:focus-visible path.sg{stroke:#9cc0ff;stroke-width:4}
+#ring.hub{cursor:default}#ring.hub text{font-family:var(--f);fill:#fff;text-anchor:middle}
 .shadeov{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(#ece6d9 0 8px,#d3cabb 8px 10px);box-shadow:0 3px 10px rgba(0,0,0,.45);transition:height .2s}
 .kc.sh{text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .trk{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#fff;font-size:15px;margin-top:6px}
@@ -419,20 +422,43 @@ const ventDev=()=>dev(VENT);
 const airAvail=()=>!!ventDev()&&!view.single;
 const ventMan=()=>(varVal('K3_Man_VentModus')||'auto')!=='auto'||manVal('K3_Man_VentTemp')!==0||varVal('K3_VentBoost_Man')===true;
 function airValue(){if(dragVal!=null&&mode==='air')return dragVal;return target(VENT)}
-function avail(m){if(view&&view.only&&m!==view.only)return false;return m==='light'?vLights().length>0:m==='mood'?vMoods().length>0:m==='heat'?heatRooms().length>0:m==='air'?airAvail():m==='music'?vSpk().length>0:vShd().length>0}
+function avail(m){if(m==='hub')return !!view&&!view.only&&TABS.filter(t=>avail(t[0])).length>1;if(view&&view.only&&m!==view.only)return false;return m==='light'?vLights().length>0:m==='mood'?vMoods().length>0:m==='heat'?heatRooms().length>0:m==='air'?airAvail():m==='music'?vSpk().length>0:vShd().length>0}
 const items=()=>mode==='light'?vLights():mode==='music'?vSpk():mode==='shade'?vShd():[];
 const selected=()=>{const L=items();return sel==='all'?L:L.filter(d=>key(d)===sel)};
 const isOn=d=>isLight(d)?lOn(d):isSpeaker(d)?!!val(d,'speaker_playing'):isShade(d)?(val(d,'windowcoverings_set')!=null&&val(d,'windowcoverings_set')<.97):false;
 const perGroup=L=>{const seen=new Set();return L.filter(d=>{const g=d.state.sonos_group||key(d);if(seen.has(g))return false;seen.add(g);return true})};
 function openRoom(rooms,name,quiet,only){
   if(!quiet)BE.hap();view={rooms,name:name||rooms[0].n,single:rooms.length===1,only:only||null};sel='all';cmode=null;dragVal=null;pickVal=null;
-  mode=TABS.map(t=>t[0]).find(avail)||'heat';
+  mode=avail('hub')?'hub':TABS.map(t=>t[0]).find(avail)||'heat';
   $('home').hidden=true;$('room').hidden=false;$('menu').hidden=true;try{window.scrollTo(0,0)}catch(e){}
   if(view.single)try{history.replaceState(null,'','#'+rooms[0].k)}catch(e){}
   render();
 }
-$('back').addEventListener('click',()=>{BE.hap();view=null;$('room').hidden=true;$('home').hidden=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()});
-$('tabs').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;BE.hap();mode=t.dataset.m;sel='all';cmode=null;dragVal=null;pickVal=null;render()});
+$('back').addEventListener('click',()=>{BE.hap();if(mode!=='hub'&&avail('hub')){setMode('hub');return}view=null;$('room').hidden=true;$('home').hidden=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()});
+function setMode(m){mode=m;sel='all';cmode=null;dragVal=null;pickVal=null;render()}
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;BE.hap();setMode(t.dataset.m)});
+
+/* 1.5.0: rund rommeny – det første man møter i et rom */
+const HC={light:['#4a3a0c','#d9a520'],heat:['#5e2a12','#e8782e'],mood:['#3a1f66','#a56be8'],music:['#22226e','#6b70e8'],shade:['#16395c','#4a98dc'],air:['#0e4437','#35b897']};
+function hubInfo(m){
+  if(m==='light'){const n=vLights().filter(lOn).length;return n?n+' på':'Av'}
+  if(m==='heat'){const v=heatValue();return v==null?'–':fmt(v).replace(/,0$/,'')+'°'}
+  if(m==='mood')return vMoods().length+' valg';
+  if(m==='music')return vSpk().some(d=>val(d,'speaker_playing'))?'Spiller':'Pause';
+  if(m==='air')return({home:'Home',away:'Away',boost:'Boost'})[val(ventDev(),'ventilation_mode')]||'–';
+  const p=avg(vShd().map(d=>val(d,'windowcoverings_set')));return p==null?'–':p>=.97?'Oppe':p<=.03?'Nede':Math.round((1-p)*100)+' %';
+}
+function renderHub(t){
+  const T=TABS.filter(x=>avail(x[0])),w=360/T.length,L=vLights(),on=L.filter(lOn).length;
+  const g=T.map(([m])=>`<radialGradient id="h-${m}" cx="200" cy="200" r="176" gradientUnits="userSpaceOnUse"><stop offset=".4" stop-color="${HC[m][0]}"/><stop offset="1" stop-color="${HC[m][1]}"/></radialGradient>`).join('');
+  const segs=T.map(([m,l,ic],i)=>{const a=i*w,[x,y]=pt(125,a);
+    return `<g class="hb" data-hub="${m}" role="button" tabindex="0" aria-label="${l}, ${esc(hubInfo(m))}"><path class="sg" d="${sector(a-w/2+.8,a+w/2-.8,80,176)}" fill="url(#h-${m})" stroke="#0a0d13" stroke-width="1.5"/>
+      <path d="${ICON[ic]}" transform="translate(${(x-18).toFixed(1)},${(y-38).toFixed(1)}) scale(1.5)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="${x.toFixed(1)}" y="${(y+18).toFixed(1)}" font-size="${T.length>4?15.5:17}" font-weight="900">${l}</text><text x="${x.toFixed(1)}" y="${(y+36).toFixed(1)}" font-size="14" font-weight="800" opacity=".85">${esc(hubInfo(m))}</text></g>`}).join('');
+  const sub=L.length?(on?on+' lys på':'Lys av'):view.single?'':view.rooms.length+' rom';
+  $('ring').innerHTML=`<g transform="scale(.75)">${DEFS.replace(/id="g/g,'id="hg').replace('</defs>',g+'</defs>')}<circle cx="200" cy="200" r="189" fill="none" stroke="url(#hgMetal)" stroke-width="16"/><g stroke="rgba(30,34,40,.5)" stroke-width=".8">${TICKS}</g>${segs}
+    <circle cx="200" cy="200" r="74" fill="url(#hgHub)" stroke="#3a4558" stroke-width="2"/><text x="200" y="${t==null?207:206}" font-size="${t==null?22:38}" font-weight="900">${t==null?esc(sub):fmt(t)+'°'}</text>${t==null?'':`<text x="200" y="230" font-size="15" font-weight="800" style="fill:#c9ced8">${esc(sub)}</text>`}</g>`;
+}
 
 const MINT=14,MAXT=28;
 function ringSvg(frac,col){
@@ -468,6 +494,11 @@ function renderRoom(){
   const t=view.single?roomTemp(rs[0]):avg(hr.map(roomTemp)),h=view.single?roomHum(rs[0]):null;
   $('rSub').textContent=view.single?[t!=null?'Nå '+fmt(t)+'°':null,h!=null?Math.round(h)+' % fukt':null,L.length?`${L.filter(lOn).length} av ${L.length} lys på`:null].filter(Boolean).join(' · '):view.only==='air'?'Aggregatet står i vaskerommet · styrer hele huset':`${rs.length} rom`;
   const disk=$('disk'),kc=$('kc'),kv=$('kval');disk.className='';disk.innerHTML='';kc.className='kc';kc.innerHTML='';kv.style.color='var(--mut)';
+  const hub=mode==='hub',foc=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.hub;
+  disk.hidden=hub;$('tabs').hidden=hub;$('ring').setAttribute('class',hub?'hub':'');$('ring').setAttribute('aria-hidden',String(!hub));
+  $('knob').setAttribute('role',hub?'group':'slider');$('knob').tabIndex=hub?-1:0;$('knob').setAttribute('aria-label',hub?'Rommeny':'Dra i ringen. Piltaster justerer');
+  if(hub){renderHub(t);$('lamps').hidden=true;kv.textContent='Velg hva du vil styre';$('under').innerHTML=L.length?powerBtn(L):'';
+    if(foc){const el=document.querySelector('[data-hub="'+foc+'"]');if(el)el.focus()}return}
   const R=ringModel();let frac,v;
   if(mode==='heat'){v=heatValue();frac=v==null?null:(v-MINT)/(MAXT-MINT)}else if(mode==='air'){v=airValue();frac=v==null?null:(v-VMIN)/(VMAX-VMIN)}else{v=dragVal!=null?dragVal:R.f;frac=R.en?v:null}
   $('ring').innerHTML=ringSvg(frac,RC[mode]);
@@ -564,7 +595,7 @@ function render(){if(view)renderRoom();else renderHome()}
     if(cmode==='color'){let h=Math.atan2(p[0],-p[1])/(2*Math.PI);if(h<0)h+=1;pickVal={h:Math.round(h*1000)/1000,s:Math.round(Math.min(1,d/(R*.92))*100)/100}}
     else pickVal={t:Math.round(Math.min(1,Math.max(0,(p[1]+R*.92)/(R*1.84)))*100)/100}}
   const NOPE={light:'Disse lysene kan ikke dimmes',mood:'Ingen lys å dimme her',music:'Volumet kan ikke styres her',shade:'Bruk knappene under'};
-  K.addEventListener('pointerdown',e=>{if(!view||e.target.closest('.cw,.mb'))return;const p=kp(e),d=Math.hypot(p[0],p[1]);if(d>150)return;
+  K.addEventListener('pointerdown',e=>{if(!view||mode==='hub'||e.target.closest('.cw,.mb'))return;const p=kp(e),d=Math.hypot(p[0],p[1]);if(d>150)return;
     if(d>=108){const R=ringModel();if(!R.en){toast(NOPE[mode]||'Kan ikke justeres');return}
       const f=ringFrac(p,R.f);kd={ring:true,last:f};dragVal=fromFrac(f)}
     else if(mode==='light'&&cmode){kd={ring:false};pickAt(p)}
@@ -577,10 +608,11 @@ function render(){if(view)renderRoom();else renderHome()}
     if(k.ring){const v=dragVal;dragVal=null;if(v!=null)commitRing(v)}
     else if(pickVal){const pv=pickVal;pickVal=null;commitPick(pv)}};
   K.addEventListener('pointerup',end);K.addEventListener('pointercancel',end);
-  K.addEventListener('click',e=>{const b=e.target.closest('[data-cm]');if(b){BE.hap();cmode=b.dataset.cm;renderRoom();return}
+  K.addEventListener('click',e=>{const hb=e.target.closest('[data-hub]');if(hb){BE.hap();setMode(hb.dataset.hub);return}
+    const b=e.target.closest('[data-cm]');if(b){BE.hap();cmode=b.dataset.cm;renderRoom();return}
     const mo=e.target.closest('[data-mood]');if(mo)setMood(mo.dataset.mood)});
   K.tabIndex=0;K.setAttribute('role','slider');K.setAttribute('aria-label','Dra i ringen. Piltaster justerer');
-  K.addEventListener('keydown',e=>{if(!view)return;const up=e.key==='ArrowUp'||e.key==='ArrowRight',dn=e.key==='ArrowDown'||e.key==='ArrowLeft';if(!up&&!dn)return;e.preventDefault();
+  K.addEventListener('keydown',e=>{if(!view)return;if(mode==='hub'){const hb=e.target.closest('[data-hub]');if(hb&&(e.key==='Enter'||e.key===' ')){e.preventDefault();setMode(hb.dataset.hub)}return}const up=e.key==='ArrowUp'||e.key==='ArrowRight',dn=e.key==='ArrowDown'||e.key==='ArrowLeft';if(!up&&!dn)return;e.preventDefault();
     if(mode==='heat'){const v=heatValue();if(v!=null)commitRing(clampT(v+(up?.5:-.5)))}
     else{const R=ringModel();if(R.en)commitRing(fromFrac(Math.min(1,Math.max(0,(R.f||0)+(up?.1:-.1)))))}});
 }
