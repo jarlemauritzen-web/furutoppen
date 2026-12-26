@@ -37,6 +37,8 @@ h1{font-size:30px;line-height:1.1;margin:0;font-weight:900}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px 16px;display:flex;gap:14px;align-items:center;margin-top:10px}
 .card b{display:block;font-size:17px}.card span{color:var(--mut);font-size:15px}
 .card .ic{flex:none;width:44px;height:44px;border-radius:14px;background:#1d2533;display:grid;place-items:center;color:#9cb4e8}
+.card.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}.card.tap:active{transform:scale(.98)}.card .go{margin-left:auto;flex:none;color:var(--mut)}
+.card.vent .ic{background:#163329;color:#7fe3c9}
 .card.alert .ic{background:#3a2412;color:var(--warm)}
 .wide{width:100%;margin-top:10px;display:flex;justify-content:center;align-items:center;gap:10px;font:800 17px var(--f);background:#1b2331;border:1px solid var(--line);color:var(--ink);border-radius:22px;min-height:58px;cursor:pointer}
 .wide span{color:var(--mut);font-weight:700;font-size:15px}
@@ -384,7 +386,7 @@ function renderHome(){
     const why=[['K3_VentBoost_Dusj','dusj'],['K3_VentBoost_Mat','matlaging'],['K3_VentBoost_CO2','CO₂'],['K3_VentBoost_Man','manuell']].filter(([k])=>varVal(k)===true).map(x=>x[1]);
     const vman=(varVal('K3_Man_VentModus')||'auto')!=='auto'||manVal('K3_Man_VentTemp')!==0||varVal('K3_VentBoost_Man')===true;
     const tl=val(vd,'target_temperature');
-    c+=`<div class="card"><div class="ic">${svgIc('fan')}</div><div><b>Ventilasjon: ${esc(ML[vm]||vm||'–')}</b><span>${[tl!=null?'Tilluft '+Math.round(tl)+'°':null,vm==='boost'&&why.length?'Boost for '+why.join(', '):null,vman?'Manuell til natten':'Automatikk'].filter(Boolean).map(esc).join(' · ')}</span></div></div>`}}
+    c+=`<div class="card tap vent" data-air="1" role="button" tabindex="0" aria-label="Styr ventilasjonen for hele huset"><div class="ic">${svgIc('fan')}</div><div><b>Ventilasjon: ${esc(ML[vm]||vm||'–')}</b><span>${[tl!=null?'Tilluft '+Math.round(tl)+'°':null,vm==='boost'&&why.length?'Boost for '+why.join(', '):null,vman?'Manuell til natten':'Automatikk'].filter(Boolean).map(esc).join(' · ')}</span></div><div class="go">${svgIc('back',20,2.2).replace('<svg','<svg style="transform:scaleX(-1)"')}</div></div>`}}
   $('cards').innerHTML=c;
   const onAll=allLights().filter(lOn).length;
   $('allOff').innerHTML=svgIc('power',20)+'Slå av alt lys <span>'+(onAll?onAll+' på':'alt er av')+'</span>';$('allOff').disabled=!onAll;
@@ -397,6 +399,8 @@ $('scopeBtn').innerHTML=svgIc('sliders',22);$('back').innerHTML=svgIc('back',22,
 $('scopeBtn').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;$('scopeBtn').setAttribute('aria-expanded',String(!m.hidden))});
 $('menu').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;$('menu').hidden=true;
   const s=b.dataset.s;openRoom(s==='house'?ROOMS:ROOMS.filter(r=>r.f===(s==='f2'?2:1)),b.textContent)});
+{const oa=e=>{const c=e.target.closest('[data-air]');if(!c)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();openRoom(ROOMS,'Ventilasjon – hele huset',false,'air')};
+ $('cards').addEventListener('click',oa);$('cards').addEventListener('keydown',oa)}
 $('allOff').addEventListener('click',()=>{BE.hap();const L=allLights().filter(lOn);for(const d of L)put(d,{onoff:false});if(L.length)go(L.length,100)});
 
 /* ---------- room view ---------- */
@@ -411,16 +415,17 @@ const heatRooms=()=>view.rooms.filter(r=>r.dev.length);
 /* 1.4.0: balansert ventilasjon (Kardia) */
 const VENT='Kardia Ventilation',VMIN=13,VMAX=25;
 const ventDev=()=>dev(VENT);
-const airAvail=()=>!!ventDev()&&(!view.single||view.rooms[0].k==='vask');
+/* Luft gjelder hele huset: på forsiden og i hus-/etasjevisning, ikke i enkeltrom (aggregatet står bare i vaskerommet) */
+const airAvail=()=>!!ventDev()&&!view.single;
 const ventMan=()=>(varVal('K3_Man_VentModus')||'auto')!=='auto'||manVal('K3_Man_VentTemp')!==0||varVal('K3_VentBoost_Man')===true;
 function airValue(){if(dragVal!=null&&mode==='air')return dragVal;return target(VENT)}
-function avail(m){return m==='light'?vLights().length>0:m==='mood'?vMoods().length>0:m==='heat'?heatRooms().length>0:m==='air'?airAvail():m==='music'?vSpk().length>0:vShd().length>0}
+function avail(m){if(view&&view.only&&m!==view.only)return false;return m==='light'?vLights().length>0:m==='mood'?vMoods().length>0:m==='heat'?heatRooms().length>0:m==='air'?airAvail():m==='music'?vSpk().length>0:vShd().length>0}
 const items=()=>mode==='light'?vLights():mode==='music'?vSpk():mode==='shade'?vShd():[];
 const selected=()=>{const L=items();return sel==='all'?L:L.filter(d=>key(d)===sel)};
 const isOn=d=>isLight(d)?lOn(d):isSpeaker(d)?!!val(d,'speaker_playing'):isShade(d)?(val(d,'windowcoverings_set')!=null&&val(d,'windowcoverings_set')<.97):false;
 const perGroup=L=>{const seen=new Set();return L.filter(d=>{const g=d.state.sonos_group||key(d);if(seen.has(g))return false;seen.add(g);return true})};
-function openRoom(rooms,name,quiet){
-  if(!quiet)BE.hap();view={rooms,name:name||rooms[0].n,single:rooms.length===1};sel='all';cmode=null;dragVal=null;pickVal=null;
+function openRoom(rooms,name,quiet,only){
+  if(!quiet)BE.hap();view={rooms,name:name||rooms[0].n,single:rooms.length===1,only:only||null};sel='all';cmode=null;dragVal=null;pickVal=null;
   mode=TABS.map(t=>t[0]).find(avail)||'heat';
   $('home').hidden=true;$('room').hidden=false;$('menu').hidden=true;try{window.scrollTo(0,0)}catch(e){}
   if(view.single)try{history.replaceState(null,'','#'+rooms[0].k)}catch(e){}
@@ -461,7 +466,7 @@ function renderRoom(){
   const rs=view.rooms,L=vLights(),hr=heatRooms();
   $('rName').textContent=view.name;
   const t=view.single?roomTemp(rs[0]):avg(hr.map(roomTemp)),h=view.single?roomHum(rs[0]):null;
-  $('rSub').textContent=view.single?[t!=null?'Nå '+fmt(t)+'°':null,h!=null?Math.round(h)+' % fukt':null,L.length?`${L.filter(lOn).length} av ${L.length} lys på`:null].filter(Boolean).join(' · '):`${rs.length} rom`;
+  $('rSub').textContent=view.single?[t!=null?'Nå '+fmt(t)+'°':null,h!=null?Math.round(h)+' % fukt':null,L.length?`${L.filter(lOn).length} av ${L.length} lys på`:null].filter(Boolean).join(' · '):view.only==='air'?'Aggregatet står i vaskerommet · styrer hele huset':`${rs.length} rom`;
   const disk=$('disk'),kc=$('kc'),kv=$('kval');disk.className='';disk.innerHTML='';kc.className='kc';kc.innerHTML='';kv.style.color='var(--mut)';
   const R=ringModel();let frac,v;
   if(mode==='heat'){v=heatValue();frac=v==null?null:(v-MINT)/(MAXT-MINT)}else if(mode==='air'){v=airValue();frac=v==null?null:(v-VMIN)/(VMAX-VMIN)}else{v=dragVal!=null?dragVal:R.f;frac=R.en?v:null}
